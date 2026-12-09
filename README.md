@@ -1,0 +1,25 @@
+# PulseBar
+
+macOS 常驻悬浮小窗（默认在屏幕右上角，不占菜单栏、不显示在 Dock）：
+
+- **存储空间**：启动盘和外接硬盘的可用 / 已用 / 总量（与 Finder 口径一致，含可清除空间），每 20 秒刷新；挂载的 .dmg 不显示
+- **出口 IP**：IP、国旗、国家 / 城市、运营商；每 15 秒检查一次，网络切换（Wi-Fi、VPN/代理开关）时立即检查
+- **IP 变化**：变化时弹系统通知、卡片顶部出现横幅、最小化胶囊亮橙点；所有出现过的 IP 记在 `~/Library/Application Support/PulseBar/ip-history.json`（最多 200 条）
+
+操作：点「–」最小化成胶囊、点胶囊展开；拖动标题栏或胶囊移动（记住位置）；右键或「⋯」菜单：立即刷新、回到右上角、开机自动启动、清空记录、退出。
+
+## 构建
+
+```bash
+./build.sh            # → build/PulseBar.app
+./build.sh --install  # 装到 ~/Applications 并启动
+```
+
+需要 macOS 13+、Xcode 命令行工具。首次启动会自动打开开机自启（可在菜单里关掉），并请求通知权限。
+
+## 数据来源
+
+- 出口 IP + 国家：`https://1.1.1.1/cdn-cgi/trace`（Cloudflare，仅 IPv4），失败时用 `api-ipv4.ip.sb/geoip`
+- 城市 / 运营商（只在 IP 变化时查）：`ipwho.is`，失败时用 `api-ipv4.ip.sb`
+
+走规则分流的代理时，「出口 IP」指访问 Cloudflare 1.1.1.1 时的出口；不同网站可能走不同线路。
