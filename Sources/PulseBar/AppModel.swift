@@ -31,8 +31,17 @@ final class AppModel: ObservableObject {
         return dir.appendingPathComponent("ip-history.json")
     }()
 
+    /// `PULSEBAR_DEMO=1`: sample IPs (documentation addresses), no polling, nothing saved.
+    /// Used for README screenshots.
+    static let demo = ProcessInfo.processInfo.environment["PULSEBAR_DEMO"] == "1"
+
     init() {
         expanded = UserDefaults.standard.object(forKey: "expanded") as? Bool ?? true
+        if Self.demo {
+            loadDemo()
+            volumes = StorageReader.read()
+            return
+        }
         loadHistory()
         current = history.first   // last known; the first check confirms or flags a change
         volumes = StorageReader.read()
@@ -41,7 +50,32 @@ final class AppModel: ObservableObject {
     var rootVolume: VolumeInfo? { volumes.first(where: \.isRoot) ?? volumes.first }
     var changeCount: Int { max(history.count - 1, 0) }
 
+    private func loadDemo() {
+        let now = Date()
+        func snap(_ minutesAgo: Double, _ ip: String, _ cc: String, _ city: String, _ isp: String) -> IPSnapshot {
+            IPSnapshot(time: now.addingTimeInterval(-minutesAgo * 60), ip: ip, countryCode: cc, city: city, isp: isp)
+        }
+        history = [
+            snap(2, "203.0.113.42", "JP", "Tokyo", "Example Transit KK"),
+            snap(95, "198.51.100.7", "SG", "Singapore", "Example Cloud Pte"),
+            snap(60 * 26, "192.0.2.18", "US", "Los Angeles", "Example Networks Inc"),
+            snap(60 * 50, "203.0.113.200", "HK", "Hong Kong", "Example HK Ltd"),
+        ]
+        current = history[0]
+        pendingChange = (history[1], history[0])
+        lastChecked = now
+    }
+
     func start() {
+        if Self.demo {
+            Task { [weak self] in
+                while let self {
+                    self.volumes = StorageReader.read()
+                    try? await Task.sleep(for: Self.storageInterval)
+                }
+            }
+            return
+        }
         requestNotificationPermission()
         // Meant to stay resident: turn on launch-at-login the first time only,
         // so switching it off in the menu sticks.
@@ -74,7 +108,7 @@ final class AppModel: ObservableObject {
     func refreshStorage() { volumes = StorageReader.read() }
 
     func refreshIP() async {
-        if checking { return }
+        if checking || Self.demo { return }
         checking = true
         defer { checking = false }
         guard let now = try? await IPService.current() else {
