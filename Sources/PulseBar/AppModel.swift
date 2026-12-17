@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Network
 import ServiceManagement
@@ -67,6 +68,7 @@ final class AppModel: ObservableObject {
     }
 
     func start() {
+        observeVolumes()
         if Self.demo {
             Task { [weak self] in
                 while let self {
@@ -103,6 +105,17 @@ final class AppModel: ObservableObject {
             }
         }
         pathMonitor.start(queue: DispatchQueue(label: "pulsebar.path"))
+    }
+
+    /// Disk plugged in, ejected or renamed: update right away instead of at the next poll.
+    private func observeVolumes() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
+                     NSWorkspace.didRenameVolumeNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshStorage() }
+            }
+        }
     }
 
     func refreshStorage() { volumes = StorageReader.read() }

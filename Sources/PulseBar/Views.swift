@@ -74,7 +74,7 @@ struct PillView: View {
             }
             Text(model.offline ? "⚠️" : (model.current?.flag ?? "🌐")).font(.system(size: 15))
             if let root = model.rootVolume {
-                Text(Bytes.short(root.available))
+                Text(Bytes.short(StorageReader.totalAvailable(model.volumes)))
                     .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(root.usedFraction > 0.9 ? .red : .primary)
             }
@@ -93,7 +93,8 @@ struct PillView: View {
 
     private var pillTooltip: String {
         var s = model.current.map { "\($0.ip) · \($0.place)" } ?? "正在获取出口 IP…"
-        if let r = model.rootVolume { s += "\n\(r.name) 可用 \(Bytes.string(r.available))" }
+        if model.volumes.count > 1 { s += "\n共可用 \(Bytes.string(StorageReader.totalAvailable(model.volumes)))" }
+        for v in model.volumes { s += "\n\(v.name) 可用 \(Bytes.string(v.available))" }
         return s + "\n点击展开，拖动可移动"
     }
 }
